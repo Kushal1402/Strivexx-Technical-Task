@@ -1,0 +1,27 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+      - id: detect-private-key
+      - id: check-merge-conflict
+
+  - repo: local
+    hooks:
+      # Runs the web app's own lint script inside apps/web, so ESLint resolves React and the
+      # Next.js app directory correctly. Triggered only when a staged file matches.
+      - id: eslint
+        name: eslint (apps/web)
+        language: system
+        entry: npm --prefix apps/web run lint
+        files: ^apps/web/.*\.(ts|tsx)$
+        pass_filenames: false

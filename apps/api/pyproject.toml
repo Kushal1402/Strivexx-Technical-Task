@@ -1,0 +1,34 @@
+[project]
+name = "auth-api"
+version = "0.1.0"
+description = "FastAPI backend for the full stack user authentication system."
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
+    "fastapi>=0.165.2",
+    "psycopg[binary]>=3",
+    "pydantic>=2",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "sqlalchemy>=2",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "time-machine>=3.6.0",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

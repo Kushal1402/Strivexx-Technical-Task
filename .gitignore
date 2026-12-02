@@ -1,0 +1,25 @@
+# Node
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+
+# Environment files (real values never committed; .env.example is the template)
+.env
+.env.*
+!.env.example
+
+# Tooling and OS
+coverage/
+.DS_Store
+
+# Employer's brief: never commit
+docs/ASSIGNMENT.pdf
