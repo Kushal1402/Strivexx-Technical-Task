@@ -30,5 +30,19 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
+[tool.ruff.lint.isort]
+# The local alembic/ folder (migrations) would otherwise make ruff sort the package as first-party.
+known-third-party = ["alembic"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets the tests import the `app` package from apps/api.
+pythonpath = ["."]
+filterwarnings = [
+    # Starlette's TestClient prefers `httpx2`, which is not an approved dependency (HANDOVER §5).
+    # `httpx` still works, so only this one deprecation notice is ignored.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
