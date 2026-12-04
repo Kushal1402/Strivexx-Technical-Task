@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from http.cookies import Morsel, SimpleCookie
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -17,11 +18,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
+from app.api.deps import email_sender
 from app.core.config import API_DIR, settings
 from app.core.security import hash_password
 from app.db.session import get_db
 from app.main import create_app
 from app.models import User, UserRole
+from app.services.email.console import LINK
+from app.services.email.sender import OutgoingEmail
 
 
 @pytest.fixture(scope="session")
@@ -52,10 +56,36 @@ def db(engine: Engine) -> Iterator[Session]:
     connection.close()
 
 
+class Outbox:
+    """An EmailSender that keeps the emails in memory, so tests can read the links in them."""
+
+    def __init__(self) -> None:
+        self.sent: list[OutgoingEmail] = []
+
+    def send(self, to: str, subject: str, text: str, html: str) -> None:
+        self.sent.append(OutgoingEmail(to=to, subject=subject, text=text, html=html))
+
+    def link(self, index: int = -1) -> str:
+        found = LINK.search(self.sent[index].text)
+        assert found is not None, "the email has no link"
+        return found.group()
+
+    def token(self, index: int = -1) -> str:
+        return parse_qs(urlsplit(self.link(index)).query)["token"][0]
+
+
 @pytest.fixture
-def client(db: Session) -> Iterator[TestClient]:
+def email_outbox() -> Outbox:
+    return Outbox()
+
+
+@pytest.fixture
+def client(db: Session, email_outbox: Outbox) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db
+    # Every test captures emails instead of sending them (BackgroundTasks run before
+    # TestClient returns, so the email is in the outbox when the request call returns).
+    app.dependency_overrides[email_sender] = lambda: email_outbox
     with TestClient(app) as test_client:
         yield test_client
 

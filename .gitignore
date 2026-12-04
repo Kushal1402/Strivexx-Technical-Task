@@ -21,6 +21,8 @@ __pycache__/
 coverage/
 .DS_Store
 
-# Local working documents (brief, handover, notes, AI working rules): never committed
-docs/
+# Local working documents (brief, handover, notes, AI working rules): never committed.
+# docs/* (not docs/) so that the files below can be re-included.
+docs/*
+!docs/schema.sql
 CLAUDE.md

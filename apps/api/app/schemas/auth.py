@@ -7,6 +7,9 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Ema
 from app.schemas.user import UserOut
 
 NAME_MAX_LENGTH = 100
+# Email link tokens are 43 characters (secrets.token_urlsafe(32)); anything far longer is junk.
+EMAIL_TOKEN_MAX_LENGTH = 128
+EXAMPLE_TOKEN = "Zk3vT0q2xY8bN1mR5wL7cD9hJ4sA6gE0uI2oP8kF3tQ"  # noqa: S105  (a made-up example)
 # D-09, the same rule as the frontend's zod passwordSchema. 72 is a cap against very long inputs.
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 72
@@ -80,3 +83,38 @@ class LoginOut(BaseModel):
 
 class RefreshOut(BaseModel):
     access_expires_at: datetime
+
+
+LinkToken = Annotated[str, Field(min_length=1, max_length=EMAIL_TOKEN_MAX_LENGTH)]
+
+
+class VerifyEmailIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"token": EXAMPLE_TOKEN}]}
+    )
+
+    token: LinkToken
+
+
+class VerifyEmailOut(BaseModel):
+    user: UserOut
+    # True when the email was already verified before this request (the link was clicked again).
+    already_verified: bool
+
+
+class ForgotPasswordIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"email": "jane@example.com"}]}
+    )
+
+    email: Email
+
+
+class ResetPasswordIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"token": EXAMPLE_TOKEN, "new_password": "n3wpassword"}]},
+    )
+
+    token: LinkToken
+    new_password: NewPassword

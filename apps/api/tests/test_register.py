@@ -7,8 +7,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import User
+from app.core.config import settings
+from app.core.security import hash_token
+from app.models import EmailToken, EmailTokenPurpose, User
 from app.services import auth_service
+from tests.conftest import Outbox
 
 REGISTER = "/api/v1/auth/register"
 VALID = {"name": "Jane Doe", "email": "jane@example.com", "password": "s3cretpass"}
@@ -37,6 +40,28 @@ def test_register_returns_201_and_never_exposes_password_hash(
     user = db.scalar(select(User).where(User.email == "jane@example.com"))
     assert user is not None
     assert user.password_hash.startswith("$argon2id$")
+
+
+def test_register_sends_verification_email(
+    client: TestClient, db: Session, email_outbox: Outbox
+) -> None:
+    response = client.post(REGISTER, json=VALID)
+
+    assert response.status_code == 201
+    assert len(email_outbox.sent) == 1
+    email = email_outbox.sent[0]
+    assert email.to == VALID["email"]
+    assert email.subject == "Verify your email address"
+    assert email_outbox.link().startswith(f"{settings.FRONTEND_URL}/verify-email?token=")
+    assert email_outbox.link() in email.html
+
+    # Only the token's hash is stored, and the token itself is never in the API response.
+    token = email_outbox.token()
+    assert token not in response.text
+    stored = db.scalar(select(EmailToken).where(EmailToken.token_hash == hash_token(token)))
+    assert stored is not None
+    assert stored.purpose == EmailTokenPurpose.email_verification
+    assert stored.user_id == db.scalar(select(User.id).where(User.email == VALID["email"]))
 
 
 def test_register_duplicate_email_is_case_insensitive_409(client: TestClient) -> None:

@@ -25,6 +25,16 @@ test_api() {
   (cd apps/api && uv run pytest -q)
 }
 
+schema() {
+  # alembic's offline SQL has trailing spaces (and CRLF line endings on Windows) and ends with a
+  # blank line; tidy it so the committed file passes the whitespace pre-commit hooks.
+  (cd apps/api && uv run alembic upgrade head --sql) > docs/schema.sql.tmp
+  awk '{ sub(/[ \t\r]+$/, "")
+         if ($0 == "") { blank++ } else { while (blank > 0) { print ""; blank-- }; print } }' \
+    docs/schema.sql.tmp > docs/schema.sql
+  rm docs/schema.sql.tmp
+}
+
 test_web() {
   (cd apps/web && npm test)
 }
@@ -46,7 +56,7 @@ case "$task" in
     docker compose exec api alembic revision --autogenerate -m "$message"
     ;;
   seed-admin) docker compose exec api python -m app.cli create-admin ;;
-  schema)     (cd apps/api && uv run alembic upgrade head --sql) > docs/schema.sql ;;
+  schema)     schema ;;
   test)       test_api && test_web ;;
   test-api)   test_api ;;
   test-web)   test_web ;;

@@ -17,10 +17,18 @@ from app.core.config import settings
 from app.core.errors import ConflictError, FieldError, UnauthorizedError
 from app.models import User, UserSession
 from app.repositories import refresh_tokens, sessions, users
+from app.services import email_flows, rate_limiter, session_service
+from app.services.email.sender import OutgoingEmail
 
 logger = logging.getLogger(__name__)
 
 USER_AGENT_MAX_LENGTH = 255  # the sessions.user_agent column size
+
+
+@dataclass(frozen=True)
+class RegisterResult:
+    user: User
+    verification_email: OutgoingEmail
 
 
 @dataclass(frozen=True)
@@ -37,38 +45,47 @@ class CurrentAuth:
     session: UserSession
 
 
-def register(db: Session, *, name: str, email: str, password: str) -> User:
-    """Create an account. No session or cookies: the user logs in afterwards."""
+def register(db: Session, *, name: str, email: str, password: str) -> RegisterResult:
+    """Create an account and its email verification link. No session or cookies: the user logs
+    in afterwards."""
     if users.get_by_email(db, email) is not None:
         raise _email_already_registered()
     try:
         user = users.create(
             db, name=name, email=email, password_hash=security.hash_password(password)
         )
+        verification_email = email_flows.issue_verification_email(db, user, datetime.now(UTC))
         db.commit()
     except IntegrityError as exc:
         # A concurrent request registered the same email between the check and the insert;
         # the unique constraint caught it.
         db.rollback()
         raise _email_already_registered() from exc
-    return user
+    return RegisterResult(user=user, verification_email=verification_email)
 
 
 def login(
     db: Session, *, email: str, password: str, user_agent: str | None, ip_address: str | None
 ) -> LoginResult:
+    now = datetime.now(UTC)
+    # Checked first, so a locked-out email gets 429 even with the right password (E09). Nothing
+    # is recorded while limited, so hammering a locked account doesn't extend the lockout.
+    rate_limiter.check(db, email=email, ip_address=ip_address, now=now)
+
     user = users.get_by_email(db, email)
     # For an unknown email, still run one Argon2 verification (against a dummy hash), so the
     # response time doesn't reveal whether the account exists.
     password_hash = user.password_hash if user is not None else security.DUMMY_HASH
     password_ok = security.verify_password(password_hash, password)
     if user is None or not password_ok:
+        rate_limiter.record(db, email=email, ip_address=ip_address, succeeded=False, now=now)
+        db.commit()
         raise UnauthorizedError("INVALID_CREDENTIALS", "Invalid email or password.")
 
+    rate_limiter.record(db, email=email, ip_address=ip_address, succeeded=True, now=now)
     if security.needs_rehash(user.password_hash):
         user.password_hash = security.hash_password(password)
 
-    now = datetime.now(UTC)
     session = sessions.create(
         db,
         user_id=user.id,
@@ -102,7 +119,7 @@ def refresh(db: Session, refresh_token: str | None) -> security.AuthTokens:
             )
         # An already-rotated token came back: it was probably stolen. End the whole session,
         # so neither the thief nor the user can keep refreshing with this token family.
-        _revoke_session(db, session, "reuse_detected", now)
+        session_service.revoke_session(db, session, "reuse_detected", now)
         db.commit()
         logger.warning(
             "Refresh token reuse detected; session revoked user_id=%s session_id=%s",
@@ -117,7 +134,11 @@ def refresh(db: Session, refresh_token: str | None) -> security.AuthTokens:
 
     # Never rotated, but no longer usable: revoked by a logout, expired, or the session is
     # over (revoked, or past its absolute SESSION_MAX_AGE_DAYS cap).
-    if token.revoked_at is not None or token.expires_at <= now or not _is_active(session, now):
+    if (
+        token.revoked_at is not None
+        or token.expires_at <= now
+        or not session_service.is_active(session, now)
+    ):
         raise _refresh_token_invalid()
 
     token.rotated_at = now
@@ -131,7 +152,7 @@ def logout(db: Session, *, refresh_token: str | None, access_token: str | None) 
     """End the current session if the cookies identify one. Idempotent: never raises."""
     session = _session_from_cookies(db, refresh_token, access_token)
     if session is not None:
-        _revoke_session(db, session, "logout", datetime.now(UTC))
+        session_service.revoke_session(db, session, "logout", datetime.now(UTC))
         db.commit()
 
 
@@ -148,7 +169,7 @@ def authenticate(db: Session, access_token: str | None) -> CurrentAuth:
         raise UnauthorizedError("TOKEN_INVALID", "Your access token is invalid.") from exc
 
     found = sessions.get_with_user(db, claims.session_id, claims.user_id)
-    if found is None or not _is_active(found[0], datetime.now(UTC)):
+    if found is None or not session_service.is_active(found[0], datetime.now(UTC)):
         raise UnauthorizedError("SESSION_REVOKED", "Your session has ended. Please log in again.")
     session, user = found
     return CurrentAuth(user=user, session=session)
@@ -193,18 +214,6 @@ def _session_from_cookies(
         if found_session is not None:
             return found_session[0]
     return None
-
-
-def _revoke_session(db: Session, session: UserSession, reason: str, now: datetime) -> None:
-    """Revoke the session (keeping the first reason if it already was) and all its tokens."""
-    if session.revoked_at is None:
-        session.revoked_at = now
-        session.revoked_reason = reason
-    refresh_tokens.revoke_all_for_session(db, session.id, now)
-
-
-def _is_active(session: UserSession, now: datetime) -> bool:
-    return session.revoked_at is None and session.expires_at > now
 
 
 def _email_already_registered() -> ConflictError:

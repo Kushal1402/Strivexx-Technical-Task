@@ -1,7 +1,14 @@
-from sqlalchemy import select
+import uuid
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import User
+
+
+def get(db: Session, user_id: uuid.UUID) -> User:
+    """The user with this id. Only for ids that must exist (e.g. a token's foreign key)."""
+    return db.get_one(User, user_id)
 
 
 def get_by_email(db: Session, email: str) -> User | None:
@@ -16,3 +23,16 @@ def create(db: Session, *, name: str, email: str, password_hash: str) -> User:
     db.add(user)
     db.flush()
     return user
+
+
+def count(db: Session) -> int:
+    return db.scalar(select(func.count()).select_from(User)) or 0
+
+
+def list_page(db: Session, *, offset: int, limit: int) -> list[User]:
+    """Newest accounts first; `id` breaks ties so pages never overlap or skip a user."""
+    return list(
+        db.scalars(
+            select(User).order_by(User.created_at.desc(), User.id).offset(offset).limit(limit)
+        )
+    )
