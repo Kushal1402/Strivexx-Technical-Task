@@ -15,6 +15,9 @@ ENV_FILE = API_DIR.parent.parent / ".env"
 
 MIN_JWT_SECRET_LENGTH = 32
 
+# Every route except /healthz lives under this prefix.
+API_PREFIX = "/api/v1"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(

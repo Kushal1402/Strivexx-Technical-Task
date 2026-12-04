@@ -21,5 +21,6 @@ __pycache__/
 coverage/
 .DS_Store
 
-# Employer's brief: never commit
-docs/ASSIGNMENT.pdf
+# Local working documents (brief, handover, notes, AI working rules): never committed
+docs/
+CLAUDE.md

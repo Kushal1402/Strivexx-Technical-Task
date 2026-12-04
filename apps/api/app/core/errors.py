@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.cookies import clear_auth_cookies
 from app.core.logging import request_id_var
 
 logger = logging.getLogger(__name__)
@@ -51,12 +52,16 @@ class AppError(Exception):
         *,
         errors: list[FieldError] | None = None,
         headers: dict[str, str] | None = None,
+        clear_cookies: bool = False,
     ) -> None:
         super().__init__(detail)
         self.code = code
         self.detail = detail
         self.errors = errors
         self.headers = headers
+        # True when the error means the client's session is over: the handler then deletes the
+        # auth cookies, so the browser stops sending a dead refresh token.
+        self.clear_cookies = clear_cookies
 
 
 class BadRequestError(AppError):
@@ -120,9 +125,12 @@ def problem_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
 
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    return problem_response(
+    response = problem_response(
         exc.status_code, exc.code, exc.detail, errors=exc.errors, headers=exc.headers
     )
+    if exc.clear_cookies:
+        clear_auth_cookies(response)
+    return response
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
