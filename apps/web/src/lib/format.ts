@@ -17,6 +17,13 @@ export function formatDateTime(iso: string): string {
   return dateTimeFormatter.format(new Date(iso));
 }
 
+// A Retry-After value in whole minutes, rounded up so the user never retries too early:
+// 540 → "9 minutes", 30 → "1 minute".
+export function formatWaitMinutes(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
 // Order matters: Edge and Opera user agents also contain "Chrome", Chrome's contains "Safari",
 // and Android's contains "Linux".
 const BROWSERS: [marker: string, name: string][] = [

@@ -31,6 +31,17 @@ export class ApiError extends Error {
   }
 }
 
+// True when `error` is an ApiError with this code.
+export function hasCode(error: unknown, code: string): error is ApiError {
+  return error instanceof ApiError && error.code === code;
+}
+
+// The text to show the user for any failure: the API's detail, or the generic message for
+// anything that isn't an ApiError (E29).
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.detail : GENERIC_DETAIL;
+}
+
 export function networkError(): ApiError {
   return new ApiError(0, "NETWORK_ERROR", NETWORK_DETAIL);
 }

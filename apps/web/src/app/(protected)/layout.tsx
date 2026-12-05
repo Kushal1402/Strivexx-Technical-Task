@@ -1,10 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { UnverifiedBanner } from "@/components/auth/unverified-banner";
+import { MainNav } from "@/components/layout/main-nav";
+import { UserMenu } from "@/components/layout/user-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError } from "@/lib/problem";
+import { errorMessage } from "@/lib/problem";
 import { loginPath } from "@/lib/safe-redirect";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -21,13 +25,11 @@ export default function ProtectedLayout({
 
   useEffect(() => {
     // Only a server or network failure lands here (a 401 just sets "unauthenticated").
-    bootstrap().catch((error: unknown) => {
-      toast.error(
-        error instanceof ApiError ? error.detail : "Something went wrong.",
-      );
-    });
+    bootstrap().catch((error: unknown) => toast.error(errorMessage(error)));
   }, [bootstrap]);
 
+  // Every way of losing the user ends here: no session on load, Logout in the user menu, "Log out
+  // all devices", or the Back button after a logout (E27). The user comes back here after login.
   useEffect(() => {
     if (status === "unauthenticated") {
       router.replace(
@@ -37,7 +39,25 @@ export default function ProtectedLayout({
   }, [status, router]);
 
   if (status !== "authenticated") return <FullPageSkeleton />;
-  return children;
+  return (
+    <>
+      <header className="border-b">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
+          <Link href="/dashboard" className="font-semibold">
+            Auth App
+          </Link>
+          <MainNav />
+          <div className="ml-auto">
+            <UserMenu />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
+        <UnverifiedBanner />
+        {children}
+      </main>
+    </>
+  );
 }
 
 function FullPageSkeleton() {

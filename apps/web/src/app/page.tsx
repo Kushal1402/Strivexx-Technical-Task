@@ -1,7 +1,6 @@
+import { redirect } from "next/navigation";
+
+// "/" has no content of its own. A logged-out visitor is then sent on to /login by proxy.ts.
 export default function Home() {
-  return (
-    <main className="flex flex-1 items-center justify-center">
-      <h1 className="text-2xl font-semibold">Auth App</h1>
-    </main>
-  );
+  redirect("/dashboard");
 }

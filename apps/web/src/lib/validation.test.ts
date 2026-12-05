@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   emailSchema,
+  forgotPasswordSchema,
+  loginSchema,
   passwordSchema,
   PASSWORDS_DO_NOT_MATCH,
   registerSchema,
@@ -63,5 +65,34 @@ describe("confirm password", () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.name).toBe("Jane");
+  });
+});
+
+describe("loginSchema", () => {
+  it("accepts any non-empty password, so older passwords still work", () => {
+    const result = loginSchema.safeParse({
+      email: " Jane@Example.com ",
+      password: "short",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.email).toBe("jane@example.com");
+  });
+
+  it("requires a password", () => {
+    const result = loginSchema.safeParse({
+      email: "jane@example.com",
+      password: "",
+    });
+
+    expect(firstMessage(result)).toBe("Password is required");
+  });
+});
+
+describe("forgotPasswordSchema", () => {
+  it("rejects a malformed email", () => {
+    expect(
+      firstMessage(forgotPasswordSchema.safeParse({ email: "jane@" })),
+    ).toBe("Enter a valid email address");
   });
 });

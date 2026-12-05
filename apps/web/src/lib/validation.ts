@@ -6,6 +6,8 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 export const NAME_MAX_LENGTH = 100;
 export const PASSWORDS_DO_NOT_MATCH = "Passwords do not match";
+// Shown under "new password" inputs, so the user knows the rules before submitting.
+export const PASSWORD_RULES = `${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters, with at least one letter and one number.`;
 
 // Never trimmed: spaces are part of the password.
 export const passwordSchema = z
@@ -34,6 +36,15 @@ export const nameSchema = z
   .min(1, "Name is required")
   .max(NAME_MAX_LENGTH, `Name must be at most ${NAME_MAX_LENGTH} characters`);
 
+// Login only checks that a password was typed: the password rules are for choosing a new one,
+// and showing them here would hint at what a valid password looks like.
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Password is required"),
+});
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
 // For forms with a "confirm password" field: the error is shown under that field.
 function passwordsMatch(values: { password: string; confirmPassword: string }) {
   return values.password === values.confirmPassword;
@@ -59,5 +70,7 @@ export const resetPasswordSchema = z
   })
   .refine(passwordsMatch, mismatchError);
 
+export type LoginValues = z.infer<typeof loginSchema>;
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type RegisterValues = z.infer<typeof registerSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
