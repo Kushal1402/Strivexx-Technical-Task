@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { AuthBroadcastListener } from "@/components/auth/auth-broadcast-listener";
+import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
@@ -25,7 +27,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         geistMono.variable,
       )}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <AuthBroadcastListener />
+        <Toaster />
+      </body>
     </html>
   );
 }

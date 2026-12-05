@@ -1,0 +1,12 @@
+// Forgot password, reset password and verify email: open to everyone, logged in or not.
+export default function PublicLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="flex flex-1 items-center justify-center p-6">
+      <div className="w-full max-w-sm">{children}</div>
+    </main>
+  );
+}

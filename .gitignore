@@ -26,3 +26,5 @@ coverage/
 docs/*
 !docs/schema.sql
 CLAUDE.md
+# Written (and re-written) by `next dev` for AI coding agents.
+apps/web/AGENTS.md
