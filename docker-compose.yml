@@ -49,5 +49,23 @@ services:
       db:
         condition: service_healthy
 
+  web:
+    build: ./apps/web
+    environment:
+      # Read at run time by the API proxy Route Handler. No env_file: the web server needs no
+      # secrets, and .env's localhost URL would point at the web container itself.
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:

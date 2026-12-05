@@ -1,0 +1,11 @@
+# Keep the local (Windows) install, build output and env files out of the build context:
+# Windows native binaries break the Linux image, and Next copies a .env it finds into the
+# standalone output.
+node_modules/
+.next/
+.env*
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+# Written by `next dev` for AI coding agents.
+AGENTS.md
