@@ -1,0 +1,3 @@
+# Reviewed gitleaks false positives, one fingerprint (commit:file:rule:line) each. The rules stay on.
+# EXAMPLE_TOKEN is a made-up value shown as the Swagger example for email-link tokens.
+bd08c4785124b431b107cca7a731bffd3638c68d:apps/api/app/schemas/auth.py:generic-api-key:12
