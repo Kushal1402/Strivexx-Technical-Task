@@ -34,7 +34,8 @@ jobs:
       JWT_SECRET: ci-only-jwt-secret-xxxxxxxxxxxxxxxxxxxxxxxxxx
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv publishes no floating major tag (such as v10), so pin the exact release.
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: uv sync --frozen
